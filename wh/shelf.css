@@ -118,3 +118,18 @@ body:has(#rotable) .note { background: var(--field); border: 0; font-size: 14px;
 .rowname { font-weight: 600; font-size: 16px; }
 .savebtn, .rowact.go { background: var(--amber); border-color: var(--amber); color: var(--goink); border-radius: 12px; font-weight: 600; }
 .mmap { border-width: 1px; border-radius: 12px; }
+
+/* ═══════════ cards on a grey page: the same change as src/cards.css (24 Dec 2026) ═══════════ */
+:root { --page: #E9E6DF; --rim: #D3CDC2; --muted: #524B41; --lift: 0 1px 2px rgba(28, 24, 19, .12), 0 2px 8px rgba(28, 24, 19, .06); }
+body, .top { background: var(--page); }
+header { background: #BDEBE9 !important; border-block-end: 0; box-shadow: 0 1px 3px rgba(28, 24, 19, .16) !important; }
+#backbtn, .back { background: rgba(255, 255, 255, .72); }
+.tile { background: #fff; border-radius: 14px; box-shadow: var(--lift); padding: 10px 14px; }
+.tiles { gap: 10px; }
+.toolbar input[type=search], .sel, .chip:not(.active) { background: #fff; border: 1px solid var(--rim); }
+.tablewrap { background: #fff; border-radius: 14px; box-shadow: var(--lift); }
+.row, .sumcell { background: #fff; border: 0; border-radius: 14px; box-shadow: var(--lift); padding-inline: 14px; margin-bottom: 8px; }
+.big.calm { background: #fff; border-color: var(--rim); }
+.sub, .tile .l, td.name .meta, table.ro th { font-size: 14px; }
+.bulkbar { background: var(--page); }
+body:has(#rotable) .sub bdi, body:has(#rotable) .sub span { background: none; }
