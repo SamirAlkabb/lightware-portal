@@ -1,6 +1,6 @@
 const n=`/* Lightware — reorder engine + file writers for the warehouse app.
  *
- * PURE: no DOM, no fetch. Loaded by reorder.html as a classic script AND by
+ * PURE: no fetch, and no DOM but the PDF at the end (it draws on a canvas when called). Loaded by reorder.html as a classic script AND by
  * the node parity test (require) — the same bytes run in both, which is what
  * makes the test honest.
  *
@@ -618,10 +618,99 @@ const RO = (() => {
     return out
   }
 
+
+  // ───────────────────────── the draft's lines ─────────────────────────
+  // draft: code → { qty, isProject }. Joined with the live plan; a code that has left the
+  // standing list (stock arrived) still shows, from the live item, so nothing vanishes.
+  function draftLines(draft, plan, items, packs) {
+    const by = (a) => Object.fromEntries(a.map((r) => [r.code, r]))
+    const byCode = by(plan.rows), pByCode = by(plan.projects), iByCode = by(items)
+    const out = []
+    for (const [code, d] of Object.entries(draft)) {
+      const r = byCode[code], p = pByCode[code], i = iByCode[code]
+      if (!r && !p && !i) continue
+      const base = r ? { ...r } : p ? { ...p, isProject: true, urgency: null, demand: null, cover: null, flow: null } :
+        { code, name: i.name || '', ref: i.latin_name || '', brand: i.brand || '—', unit: i.unit || '', qty: Number(i.qty) || 0, cost: i.cost == null ? null : Number(i.cost),
+          suggest: d.qty, urgency: null, demand: null, cover: null, flow: null, bills: null, projectQty: 0, origin: ORIGIN[i.brand] || '—' }
+      if (p && !r) base.isProject = true
+      base.qtyOrder = Number(d.qty) || 0
+      base.value = base.cost == null ? null : Math.round(base.qtyOrder * base.cost * 100) / 100
+      base.pack = packs.get(code) || null     // → the exports' note (noteFor)
+      out.push(base)
+    }
+    return out
+  }
+
+  // ───────────────────────── one brand's PDF (browser only: it draws on a canvas) ─────────────────────────
+  const fmtN = (n, d = 0) => Number(n).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d })
+  const fmtUSD = (n) => '$' + fmtN(n)
+  const fmtQty = (q) => (Number.isInteger(q) ? fmtN(q) : fmtN(q, 1))
+  const PW = 1240, PH = 1754, M = 60, FONT = '-apple-system,"Segoe UI",system-ui,"Noto Sans Arabic",sans-serif';
+  const PC = { ink:"#1C1813", sub:"#5C5344", faint:"#8A7F6A", amber:"#E8870B", amberBg:"#FBE9CE", line:"#E2D8C3", line2:"#D3C7AC", cream:"#F6F1E7", zebra:"#FCFAF5",
+    out:["#F6D5CE","#9E2B14"], crit:["#FBE0C4","#8A5A00"], soon:["#FFF4CC","#7A6314"], proj:["#E9E4F5","#4B3F7A"], his:"#FFF9D6" };
+  const URGK = {"نفد":"out","حرج":"crit","قريب":"soon"};
+  function newPage(){ const c=document.createElement("canvas"); c.width=PW; c.height=PH; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,PW,PH); return [c,x]; }
+  function T(x, s, px, py, o={}){ x.save(); x.font=\`\${o.bold?"bold ":""}\${o.size||17}px \${FONT}\`; x.fillStyle=o.color||PC.ink; x.textAlign=o.align||"right"; x.direction=o.dir||"rtl"; x.textBaseline="middle"; x.fillText(String(s), px, py); x.restore(); }
+  function fit(x, s, maxW, size){ x.save(); x.font=\`\${size||17}px \${FONT}\`; let str=String(s); if(x.measureText(str).width<=maxW){ x.restore(); return str; } while(str.length>1 && x.measureText(str+"…").width>maxW) str=str.slice(0,-1); x.restore(); return str+"…"; }
+  function rect(x, l, tp, w, h, fill, stroke){ if(fill){ x.fillStyle=fill; x.fillRect(l,tp,w,h); } if(stroke){ x.strokeStyle=stroke; x.lineWidth=1; x.strokeRect(l+.5,tp+.5,w-1,h-1); } }
+  function pill(x, cx, cy, label, [bg,fg]){ x.save(); x.font=\`bold 14px \${FONT}\`; const w=x.measureText(label).width+22, h=26; x.fillStyle=bg; x.beginPath(); if(x.roundRect) x.roundRect(cx-w/2, cy-h/2, w, h, 13); else x.rect(cx-w/2, cy-h/2, w, h); x.fill(); x.restore(); T(x,label,cx,cy,{bold:true,size:14,color:fg,align:"center"}); }
+  // RTL columns: first entry is the RIGHTMOST column
+  function colsFrom(spec){ let right=PW-M; return spec.map(([k,w])=>{ const c={k, w, r:right, l:right-w, c:right-w/2}; right-=w; return c; }); }
+  function header(x, meta, page, pages, ttl){
+    T(x,"LIGHTWARE",PW-M-14,M+8,{bold:false,size:26,color:PC.ink,align:"right",dir:"ltr"}); T(x,"•",PW-M,M+8,{bold:true,size:26,color:PC.amber,align:"right",dir:"ltr"});
+    T(x, ttl, M, M+8, {size:14, color:PC.faint, align:"left", dir:"rtl"});
+    T(x, \`\${page} / \${pages}\`, M, PH-30, {size:12, color:PC.faint, align:"left", dir:"ltr"});
+    T(x, "طلبية داخلية للتقدير — الأسعار كلفة الأمين (الوسطي) · السعر النهائي من المورّد", PW-M, PH-30, {size:12, color:PC.faint});
+  }
+  function brandBand(x, g, y){ rect(x, M, y, PW-2*M, 62, PC.ink); T(x, g.brand, PW-M-18, y+31, {bold:true,size:26,color:"#F2ECDF"});
+    x.save(); x.font=\`bold 26px \${FONT}\`; const bw=x.measureText(g.brand).width; x.restore();
+    T(x, \`\${g.origin} · \${g.lines.length} مادة · \${fmtN(g.units)} قطعة\`, PW-M-18-(bw+20), y+31, {size:15,color:"#C9BFA9"});
+    T(x, fmtUSD(g.val), M+18, y+31, {bold:true,size:22,color:"#F2ECDF",align:"left",dir:"ltr"}); }
+  const BCOLS = [["code",110],["name",395],["qty",80],["demand",95],["cover",80],["urg",85],["sug",85],["order",95],["total",95]];
+  const BHDR = {code:"الرمز",name:"المادة",qty:"الموجود",demand:"بالشهر",cover:"بيكفي",urg:"الحالة",sug:"نطلب",order:"كميتك",total:"الإجمالي $"};
+  function tableHead(x, cols, hdr, y){ rect(x, M, y, PW-2*M, 40, PC.amber); for(const c of cols) T(x, hdr[c.k], c.c, y+20, {bold:true,size:14,color:"#fff",align:"center"}); return y+40; }
+  // pages for one brand; returns canvases
+  function brandPages(g, ttl){
+    const cols = colsFrom(BCOLS), RH = 36;
+    const pages=[]; let [cv,x]=newPage(), y=M+50; let first=true;
+    const startPage=()=>{ [cv,x]=newPage(); y=M+50; pages.push(cv); if(first){ brandBand(x,g,y); y+=74; first=false; } else { T(x, \`\${g.brand} — تابع\`, PW-M, y+10, {bold:true,size:18,color:PC.sub}); y+=34; } y=tableHead(x,cols,BHDR,y); };
+    startPage();
+    g.lines.forEach((l,i)=>{
+      if(y+RH > PH-M-60) startPage();
+      if(i%2) rect(x, M, y, PW-2*M, RH, PC.zebra);
+      rect(x, M, y, PW-2*M, RH, null, PC.line);
+      const v = { code:l.code, qty:fmtQty(l.qty), demand:l.demand==null?"—":fmtN(l.demand,1), cover:l.cover==null?"—":fmtN(l.cover,1), sug:fmtN(l.suggest), order:fmtN(l.qtyOrder), total:l.cost==null?"—":fmtUSD(l.qtyOrder*l.cost) };
+      for(const c of cols){
+        if(c.k==="name"){ const flags=noteFor(l); T(x, fit(x,l.name||l.ref||l.code,c.w-16,flags?15:16), c.r-8, y+(flags?13:18), {size:flags?15:16}); if(flags) T(x, fit(x,flags,c.w-16,11), c.r-8, y+28, {size:11,color:PC.faint}); }
+        else if(c.k==="urg"){ if(l.urgency) pill(x,c.c,y+18,l.urgency,PC[URGK[l.urgency]]); else pill(x,c.c,y+18,"مشروع",PC.proj); }
+        else if(c.k==="order"){ rect(x, c.l+4, y+4, c.w-8, RH-8, PC.his); T(x,v[c.k],c.c,y+18,{bold:true,size:16,align:"center",dir:"ltr"}); }
+        else T(x, v[c.k], c.c, y+18, {size:c.k==="sug"?16:15, bold:c.k==="sug", align:"center", dir:"ltr", color:c.k==="code"?PC.sub:PC.ink});
+      }
+      y+=RH;
+    });
+    if(y+RH > PH-M-60) startPage();
+    rect(x, M, y, PW-2*M, 40, PC.amberBg, PC.line2);
+    const cc = Object.fromEntries(cols.map(c=>[c.k,c]));
+    T(x, \`إجمالي \${g.brand}\`, cc.name.r-8, y+20, {bold:true,size:16});
+    T(x, fmtN(g.units), cc.order.c, y+20, {bold:true,size:16,align:"center",dir:"ltr"});
+    T(x, fmtUSD(g.val), cc.total.c, y+20, {bold:true,size:16,align:"center",dir:"ltr"});
+    if(g.nocost) T(x, \`\${g.nocost} بلا كلفة مسجّلة — مو محسوبة\`, cc.qty.r, y+20, {size:12,color:PC.faint});
+    return pages;
+  }
+  async function toJpegs(canvases){ const out=[]; for(const c of canvases){ const b = await new Promise(r=>c.toBlob(r,"image/jpeg",0.9)); out.push(await b.arrayBuffer()); } return out; }
+  async function packCanvases(canvases){ return packPdf(await toJpegs(canvases), canvases.map(c=>({w:c.width,h:c.height}))); }
+  async function brandPdf(g, day){
+    const pages = brandPages(g);
+    pages.forEach((cv,i)=>header(cv.getContext("2d"), null, i+1, pages.length, \`طلبية \${g.brand} · \${day}\`));
+    return packCanvases(pages);
+  }
+  const pdfkit = { PW, PH, M, FONT, PC, URGK, newPage, T, fit, rect, pill, colsFrom, header, tableHead, brandPages, packCanvases }
+
   return { DROPPED, SEASONAL, LEAD, BUFFER, ROP, TARGET, WINDOW_DAYS, ORIGIN,
     isDirectRow, DIRECT_CODES, DIRECT_PREFIXES,
     velocityOf, foldBills, computePlan, brandAgg, roundOrder, noteFor, billWord,
-    crc32, zip, xlsx, brandSheet, summarySheet, groupByBrand, brandWorkbook, fullWorkbook, packPdf }
+    crc32, zip, xlsx, brandSheet, summarySheet, groupByBrand, brandWorkbook, fullWorkbook, packPdf,
+    draftLines, brandPdf, pdfkit }
 })()
 if (typeof module !== 'undefined' && module.exports) module.exports = RO
 `;export{n as default};
