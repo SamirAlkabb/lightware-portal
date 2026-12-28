@@ -318,7 +318,7 @@ const RO = (() => {
   // style := { b?, color?, size?, fill?, align:'c'|'r'|'l', wrap?, box?, fmt? }
   const XML = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
   const colL = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = (n - m - 1) / 26 } return s }
-  const NUMFMTS = { '#,##0': 3, '0.0': 164, '#,##0.0': 165, '$#,##0': 166, '$#,##0.00': 167 }
+  const NUMFMTS = { '#,##0': 3, '#,##0.00': 4, '0.0': 164, '#,##0.0': 165, '$#,##0': 166, '$#,##0.00': 167 }
   const CUSTOM_FMTS = { 164: '0.0', 165: '#,##0.0', 166: '"$"#,##0', 167: '"$"#,##0.00' }
 
   function buildStyles(styles) {
