@@ -215,7 +215,7 @@ const RO = (() => {
   }
 
   // Arabic count agreement — 1 singular, 2 dual, else plural
-  const billWord = (n) => n === 1 ? 'فاتورة وحدة' : n === 2 ? 'فاتورتين' : \`\${n} فواتير\`
+  const billWord = (n) => n === 1 ? 'فاتورة واحدة' : n === 2 ? 'فاتورتان' : \`\${n} فواتير\`
   function noteFor(r) {
     const note = []
     // pieces per package (Oct 2026): the page attaches \`pack\` ({unit, qty}) to a
@@ -230,11 +230,11 @@ const RO = (() => {
       note.push(whole < 1 ? \`\${u} = \${p.qty}\` : \`\${whole} \${u}\${rest > 1e-9 ? \` + \${rest}\` : ''} (\${u} = \${p.qty})\`)
     }
     if (r.isProject) note.push('مشروع')
-    if (r.newToList) note.push('جديدة عاللستة')
+    if (r.newToList) note.push('جديدة في القائمة')
     if (r.seasonal) note.push('موسمي')
     if (r.bills != null && r.bills < 5 && !r.isProject) note.push(\`مبيع نادر (\${billWord(r.bills)})\`)
     if (r.projectQty > 0 && !r.isProject) note.push(\`+ مشاريع \${r.projectQty}\`)
-    if (r.cost == null) note.push('ما في كلفة مسجّلة')
+    if (r.cost == null) note.push('لا كلفة مسجّلة')
     return note.join(' · ')
   }
 
@@ -467,7 +467,7 @@ const RO = (() => {
   const urgStyle = (u) => ({ b: true, color: URG[u][1], fill: URG[u][0], align: 'c', box: true })
 
   // one brand's order sheet. lines carry qtyOrder (the human's final quantity)
-  const BRAND_HDR = ['الرمز', 'المادة', 'الموجود', 'بيمشي بالشهر', 'بيكفي (شهر)', 'الحالة', 'نطلب', 'سعر الحبة $', 'الإجمالي $', 'كميتك', 'ملاحظة']
+  const BRAND_HDR = ['الرمز', 'المادة', 'الموجود', 'المبيع الشهري', 'يكفي (شهر)', 'الحالة', 'الطلب', 'سعر القطعة $', 'الإجمالي $', 'كميتك', 'ملاحظة']
   const BRAND_W = [12, 46, 9, 12, 11, 9, 10, 12, 12, 11, 30]
   function brandSheet(brand, lines, origin) {
     const rows = []
@@ -521,15 +521,15 @@ const RO = (() => {
     const BIG = rows.length + 1
     push([], 34); merges.push(\`A\${BIG}:B\${BIG}\`, \`C\${BIG}:D\${BIG}\`, \`E\${BIG}:F\${BIG}\`, \`G\${BIG}:H\${BIG}\`)
     push([])
-    r = push([{ v: 'شو يعني كل لون', s: { b: true, size: 12, align: 'r' } }]); merges.push(\`A\${r}:H\${r}\`)
-    for (const [label, desc] of [['نفد', 'ما ضل ولا حبة — كل طلب عليها اليوم بيروح لغيرنا'],
-      ['حرج', 'الموجود بيخلص قبل ما توصل الطلبية الجديدة'],
-      ['قريب', 'بيكفي شوي بعد — منحطها بنفس الطلبية لتوفير الشحن']]) {
+    r = push([{ v: 'دلالة الألوان', s: { b: true, size: 12, align: 'r' } }]); merges.push(\`A\${r}:H\${r}\`)
+    for (const [label, desc] of [['نفد', 'نفدت الكمية كلياً — كل طلب عليها اليوم يذهب إلى غيرنا'],
+      ['حرج', 'الموجود ينفد قبل وصول الطلبية الجديدة'],
+      ['قريب', 'يكفي مدة قصيرة — تُضاف إلى الطلبية نفسها لتوفير الشحن']]) {
       r = push([{ v: label, s: urgStyle(label) }, { v: desc, s: { align: 'r' } }]); merges.push(\`B\${r}:H\${r}\`)
     }
     push([])
     r = push([{ v: 'الطلبية حسب الماركة', s: { b: true, size: 12, align: 'r' } }]); merges.push(\`A\${r}:H\${r}\`)
-    push(['الماركة', 'من وين', 'عدد المواد', 'الكمية', 'القيمة $', 'نفد', 'حرج', 'قريب'].map((h) => ({ v: h, s: S.hdr })), 20)
+    push(['الماركة', 'المصدر', 'عدد المواد', 'الكمية', 'القيمة $', 'نفد', 'حرج', 'قريب'].map((h) => ({ v: h, s: S.hdr })), 20)
     const first = rows.length + 1
     for (const sh of brandSheets) {
       const q = \`'\${sh.name.replace(/'/g, "''")}'\`
@@ -548,16 +548,16 @@ const RO = (() => {
     rows[BIG - 1] = [{ f: \`C\${tot}\`, s: big }, { v: '', s: big }, { f: \`D\${tot}\`, s: { ...big, fmt: '#,##0' } }, { v: '', s: big },
       { f: \`E\${tot}\`, s: { ...big, fmt: '$#,##0' } }, { v: '', s: big }, { f: \`F\${tot}\`, s: big }, { v: '', s: big }]
     push([])
-    r = push([{ v: 'كيف انحسبت الكميات', s: { b: true, size: 12, align: 'r' } }]); merges.push(\`A\${r}:H\${r}\`)
+    r = push([{ v: 'طريقة حساب الكميات', s: { b: true, size: 12, align: 'r' } }]); merges.push(\`A\${r}:H\${r}\`)
     for (const n of [
-      'بيمشي بالشهر = وسطي المبيع الفعلي بآخر ١٢ شهر — من فواتير الأمين، مو تقدير.',
-      'استثنينا مبيعات المشاريع الكبيرة من الوسطي، لأنها ما بتتكرر كل شهر. البنود المعلّمة «مشروع» انضافت بقرار لتغطية تكرار مشروع.',
-      'منطلب لما يضل عنا أقل من ٧ شهور (٥ شهور وصول + ٢ احتياط) — ومنكفّي لـ ١٢ شهر. نفس القاعدة يلي عالشاشة.',
-      'المواد يلي قررت توقفها (١٣ مادة) مشطوبة نهائياً — ما رح تلاقيها هون.',
-      '«نطلب» = الكمية المحسوبة · «كميتك» = الكمية النهائية يلي انحطّت من شاشة الطلبية. الإجمالي بيتبع «كميتك».',
-      'الأسعار كلفة بالدولار من الأمين (الوسطي)، للتقدير فقط — السعر النهائي من المورّد.',
+      'المبيع الشهري = متوسط المبيع الفعلي في آخر ١٢ شهراً — من فواتير الأمين، وليس تقديراً.',
+      'استُثنيت مبيعات المشاريع الكبيرة من المتوسط لأنها لا تتكرر كل شهر. البنود المعلّمة «مشروع» أُضيفت بقرار لتغطية تكرار مشروع.',
+      'يُطلب الصنف عندما يبقى منه ما يكفي أقل من ٧ أشهر (٥ أشهر للوصول + شهران احتياطاً)، والطلب يغطي ١٢ شهراً. وهي القاعدة نفسها المعتمدة على الشاشة.',
+      'المواد التي تقرر إيقافها (١٣ مادة) محذوفة نهائياً ولا تظهر هنا.',
+      '«الطلب» = الكمية المحسوبة · «كميتك» = الكمية النهائية المدخلة من شاشة الطلبية. الإجمالي محسوب على «كميتك».',
+      'الأسعار هي الكلفة بالدولار من الأمين (متوسط الكلفة)، للتقدير فقط — السعر النهائي من المورّد.',
     ]) { r = push([{ v: '•  ' + n, s: { size: 10.5, align: 'r', wrap: true } }], 18); merges.push(\`A\${r}:H\${r}\`) }
-    return { name: 'ابدأ من هون', rtl: true, cols, rows, merges, heights, freeze: 'A2' }
+    return { name: 'ابدأ من هنا', rtl: true, cols, rows, merges, heights, freeze: 'A2' }
   }
 
   // draft lines grouped by brand, money-first — the order every export uses
@@ -660,14 +660,14 @@ const RO = (() => {
     T(x,"LIGHTWARE",PW-M-14,M+8,{bold:false,size:26,color:PC.ink,align:"right",dir:"ltr"}); T(x,"•",PW-M,M+8,{bold:true,size:26,color:PC.amber,align:"right",dir:"ltr"});
     T(x, ttl, M, M+8, {size:14, color:PC.faint, align:"left", dir:"rtl"});
     T(x, \`\${page} / \${pages}\`, M, PH-30, {size:12, color:PC.faint, align:"left", dir:"ltr"});
-    T(x, "طلبية داخلية للتقدير — الأسعار كلفة الأمين (الوسطي) · السعر النهائي من المورّد", PW-M, PH-30, {size:12, color:PC.faint});
+    T(x, "طلبية داخلية للتقدير — الأسعار هي متوسط الكلفة في الأمين · السعر النهائي من المورّد", PW-M, PH-30, {size:12, color:PC.faint});
   }
   function brandBand(x, g, y){ rect(x, M, y, PW-2*M, 62, PC.ink); T(x, g.brand, PW-M-18, y+31, {bold:true,size:26,color:"#F2ECDF"});
     x.save(); x.font=\`bold 26px \${FONT}\`; const bw=x.measureText(g.brand).width; x.restore();
     T(x, \`\${g.origin} · \${g.lines.length} مادة · \${fmtN(g.units)} قطعة\`, PW-M-18-(bw+20), y+31, {size:15,color:"#C9BFA9"});
     T(x, fmtUSD(g.val), M+18, y+31, {bold:true,size:22,color:"#F2ECDF",align:"left",dir:"ltr"}); }
   const BCOLS = [["code",110],["name",395],["qty",80],["demand",95],["cover",80],["urg",85],["sug",85],["order",95],["total",95]];
-  const BHDR = {code:"الرمز",name:"المادة",qty:"الموجود",demand:"بالشهر",cover:"بيكفي",urg:"الحالة",sug:"نطلب",order:"كميتك",total:"الإجمالي $"};
+  const BHDR = {code:"الرمز",name:"المادة",qty:"الموجود",demand:"شهرياً",cover:"يكفي",urg:"الحالة",sug:"الطلب",order:"كميتك",total:"الإجمالي $"};
   function tableHead(x, cols, hdr, y){ rect(x, M, y, PW-2*M, 40, PC.amber); for(const c of cols) T(x, hdr[c.k], c.c, y+20, {bold:true,size:14,color:"#fff",align:"center"}); return y+40; }
   // pages for one brand; returns canvases
   function brandPages(g, ttl){
@@ -694,7 +694,7 @@ const RO = (() => {
     T(x, \`إجمالي \${g.brand}\`, cc.name.r-8, y+20, {bold:true,size:16});
     T(x, fmtN(g.units), cc.order.c, y+20, {bold:true,size:16,align:"center",dir:"ltr"});
     T(x, fmtUSD(g.val), cc.total.c, y+20, {bold:true,size:16,align:"center",dir:"ltr"});
-    if(g.nocost) T(x, \`\${g.nocost} بلا كلفة مسجّلة — مو محسوبة\`, cc.qty.r, y+20, {size:12,color:PC.faint});
+    if(g.nocost) T(x, \`\${g.nocost} بلا كلفة مسجّلة — غير محسوبة\`, cc.qty.r, y+20, {size:12,color:PC.faint});
     return pages;
   }
   async function toJpegs(canvases){ const out=[]; for(const c of canvases){ const b = await new Promise(r=>c.toBlob(r,"image/jpeg",0.9)); out.push(await b.arrayBuffer()); } return out; }
